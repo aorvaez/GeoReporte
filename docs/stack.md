@@ -237,7 +237,7 @@ Desviaciones del paso 1:
 | 1 | Se agrega `react-dom@19.2.3` como dependencia de desarrollo | `expo-router` lo pide como peer opcional y npm instalaba 19.3.1, que exige React 19.3.1. Con la versión 19.2.3 se resuelve sin `--legacy-peer-deps` |
 | 2 | Se agrega `expo-font` | `@expo/vector-icons` lo requiere como peer; sin él `expo-doctor` falla |
 | 3 | "Probar vibración" y "Cerrar sesión" están en la pantalla Ajustes del menú lateral, no como botones sueltos del menú | Evita usar un contenido personalizado del Drawer cuya API no se verificó en la documentación |
-| 4 | Detalle y edición (`reporte/[id]`) no se crean todavía | Dentro del Drawer aparecerían como opción del menú; se resuelven en el paso 2 |
+| 4 | Detalle y edición (`reporte/[id]` y `reporte/editar/[id]`) están en la raíz del Stack, con el mismo guard de sesión, y no en el Drawer | Así no aparecen como opciones del menú lateral y se abren encima de él |
 | 5 | El encabezado usa el del Drawer con colores de la marca; la cinta bajo el encabezado queda para el pulido del paso 7 | Simplifica el paso 1 |
 | 6 | La sesión es provisoria (`src/context/session.tsx`) | Supabase Auth llega en el paso 4 |
 

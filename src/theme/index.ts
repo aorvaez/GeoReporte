@@ -12,6 +12,15 @@ export const colors = {
   danger: '#B3261E',
 } as const;
 
+// Estados de design.md: siempre se muestran con ícono y texto, nunca solo con color.
+export const statusPalette = {
+  pending: { background: "#E6EAED", text: "#3F4A54" },
+  in_review: { background: "#E1ECF8", text: "#1D4E89" },
+  in_progress: { background: "#FFE8D6", text: "#8A3D00" },
+  resolved: { background: "#E2F3E4", text: "#1B5E20" },
+  rejected: { background: "#FBE4E4", text: "#9B1C1C" },
+} as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,

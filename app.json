@@ -24,7 +24,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GeoReporte usa tu ubicación para ubicar el problema que reportas."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

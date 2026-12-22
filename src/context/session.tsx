@@ -1,27 +1,60 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { supabase } from '../services/supabase';
 
 type SessionValue = {
+  /** False hasta leer la sesión guardada; evita mostrar el ingreso por un instante. */
+  isReady: boolean;
   isLoggedIn: boolean;
-  signIn: () => void;
-  signOut: () => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
-/**
- * Sesión provisoria del paso 1 del MVP: solo cambia un booleano.
- * En el paso 4 se reemplaza por Supabase Auth sin cambiar las pantallas.
- */
 const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [isLoggedIn, setLoggedIn] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [isReady, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      setReady(true);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   const value = useMemo<SessionValue>(
     () => ({
-      isLoggedIn,
-      signIn: () => setLoggedIn(true),
-      signOut: () => setLoggedIn(false),
+      isReady,
+      isLoggedIn: session !== null,
+      signIn: async (email, password) => {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      },
+      signUp: async (email, password) => {
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+      },
+      signOut: async () => {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      },
     }),
-    [isLoggedIn],
+    [isReady, session],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
