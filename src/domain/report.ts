@@ -41,6 +41,8 @@ export type NewReport = {
   longitude: number;
   accuracyM?: number | null;
   address?: string | null;
+  temperatureC?: number | null;
+  weatherCode?: number | null;
   photoPath?: string | null;
   createdAt: string;
 };

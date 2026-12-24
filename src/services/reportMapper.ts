@@ -58,6 +58,8 @@ export function toInsertRow(report: NewReport) {
     longitude: report.longitude,
     accuracy_m: report.accuracyM ?? null,
     address: report.address ?? null,
+    temperature_c: report.temperatureC ?? null,
+    weather_code: report.weatherCode ?? null,
     photo_path: report.photoPath ?? null,
     created_at: report.createdAt,
   };

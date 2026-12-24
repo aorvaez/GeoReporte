@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 
@@ -7,6 +8,9 @@ import { ReportCard } from '../../../components/ReportCard';
 import { Screen } from '../../../components/Screen';
 import { usePhotoUrls } from '../../../hooks/usePhotoUrls';
 import { useReports } from '../../../hooks/useReports';
+import { ReportFilters } from '../../../components/ReportFilters';
+import { hasActiveFilter } from '../../../domain/reportFilters';
+
 import { OfflineBanner } from '../../../components/OfflineBanner';
 import { useSync } from '../../../context/sync';
 import { colors, spacing, typography } from '../../../theme';
@@ -15,6 +19,9 @@ export default function ReportesScreen() {
   const router = useRouter();
   const {
     reports,
+    filter,
+    updateFilter,
+    resetFilter,
     isLoading,
     isRefreshing,
     isLoadingMore,
@@ -23,6 +30,9 @@ export default function ReportesScreen() {
     reload,
     loadMore,
   } = useReports();
+  // Cambiar la versión reinicia el buscador (al limpiar filtros desde la lista vacía).
+  const [filterVersion, setFilterVersion] = useState(0);
+  const filtered = hasActiveFilter(filter);
   const photoUrls = usePhotoUrls(reports.map((report) => report.photoPath));
   const { online } = useSync();
 
@@ -36,9 +46,15 @@ export default function ReportesScreen() {
     );
   }
 
+  const clearFilters = () => {
+    resetFilter();
+    setFilterVersion((version) => version + 1);
+  };
+
   return (
     <Screen>
       {!online ? <OfflineBanner /> : null}
+      <ReportFilters key={filterVersion} filter={filter} onChange={updateFilter} />
       <FlatList
         data={reports}
         extraData={photoUrls}
@@ -61,6 +77,13 @@ export default function ReportesScreen() {
               message="Revisa tu conexión e intenta de nuevo."
               actionLabel="Reintentar"
               onAction={reload}
+            />
+          ) : filtered ? (
+            <EmptyState
+              title="Sin resultados"
+              message="Ningún reporte coincide con la búsqueda o los filtros."
+              actionLabel="Limpiar filtros"
+              onAction={clearFilters}
             />
           ) : (
             <EmptyState

@@ -7,6 +7,8 @@ import { isOnline } from '../device/network';
 import type { Report } from '../domain/report';
 import { photoStoragePath } from '../domain/photoRules';
 import { removeReportPhoto, uploadReportPhoto } from '../services/photoApi';
+import { reverseGeocode } from '../services/geocoding';
+import { fetchWeatherAt } from '../services/weather';
 import { createReport, deleteReport, getReport, listReports, ReportConflictError, updateReport } from '../services/reportApi';
 import { supabase } from '../services/supabase';
 import type { SyncHooks, SyncRemote } from './engine';
@@ -45,11 +47,28 @@ function isAlreadyUploaded(error: unknown): boolean {
   return Number(details.statusCode) === 409 || message.includes('already exists') || message.includes('duplicate');
 }
 
+/**
+ * Completa la dirección (si no la tiene) y el clima de la hora de registro.
+ * Son datos opcionales: si un servicio falla, ese dato queda vacío y el reporte se envía igual.
+ */
+export async function enrichNewReport(fields: ReportFields, createdAt: string) {
+  const [address, weather] = await Promise.all([
+    fields.address ?? reverseGeocode(fields.latitude, fields.longitude).catch(() => null),
+    fetchWeatherAt(fields.latitude, fields.longitude, createdAt).catch(() => null),
+  ]);
+  return {
+    address,
+    temperatureC: weather?.temperatureC ?? null,
+    weatherCode: weather?.weatherCode ?? null,
+  };
+}
+
 export function createSyncRemote(): SyncRemote {
   return {
     async createReport(reportId: string, fields: ReportFields, createdAt: string) {
       try {
-        await createReport({ id: reportId, ...fields, createdAt });
+        const extra = await enrichNewReport(fields, createdAt);
+        await createReport({ id: reportId, ...fields, ...extra, createdAt });
       } catch (error) {
         // El reporte ya llegó en un intento anterior: se continúa con los pasos que faltan.
         if (isAlreadyUploaded(error)) return;

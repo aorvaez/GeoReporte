@@ -11,6 +11,7 @@ import { canDelete, canEdit, categoryLabel, priorityLabel } from '../../domain/r
 import { usePhotoUrls } from '../../hooks/usePhotoUrls';
 import { useSession } from '../../context/session';
 import { useSync } from '../../context/sync';
+import { weatherLabel } from '../../domain/enrichmentRules';
 import { InspectorPanel } from '../../components/InspectorPanel';
 import { useReport } from '../../hooks/useReport';
 import { useReportMutations } from '../../hooks/useReportMutations';
@@ -94,6 +95,18 @@ export default function DetalleReporteScreen() {
             report.accuracyM !== null ? ` (±${Math.round(report.accuracyM)} m)` : ''
           }`}
         />
+        {report.address ? <Field label="Dirección" value={report.address} /> : null}
+        {report.temperatureC !== null && report.weatherCode !== null ? (
+          <Field
+            label="Clima al registrar"
+            value={`${Math.round(report.temperatureC)} °C · ${weatherLabel(report.weatherCode)}`}
+          />
+        ) : null}
+        {report.address || report.weatherCode !== null ? (
+          <Text style={styles.attribution}>
+            Dirección © OpenStreetMap contributors. Clima: Open-Meteo (CC BY 4.0).
+          </Text>
+        ) : null}
         <Field label="Creado" value={new Date(report.createdAt).toLocaleString('es')} />
         {report.rejectionReason ? (
           <Field label="Motivo del rechazo" value={report.rejectionReason} />
@@ -183,6 +196,10 @@ const styles = StyleSheet.create({
   },
   action: {
     marginTop: spacing.sm,
+  },
+  attribution: {
+    ...typography.meta,
+    color: colors.muted,
   },
   notice: {
     gap: spacing.sm,

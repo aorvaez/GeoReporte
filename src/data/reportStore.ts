@@ -4,6 +4,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { Category, Priority, Report, Status } from '../domain/report';
+import { buildFilterSql, EMPTY_FILTER, type ReportFilter } from '../domain/reportFilters';
 import type { OutboxOp } from '../sync/syncRules';
 import type { ReportState, SyncStore } from '../sync/engine';
 
@@ -62,13 +63,27 @@ function fromRow(row: ReportRow): LocalReport {
   };
 }
 
-export async function listLocalReports(db: SQLiteDatabase, offset: number, limit: number): Promise<LocalReport[]> {
+export async function listLocalReports(
+  db: SQLiteDatabase,
+  offset: number,
+  limit: number,
+  filter: ReportFilter = EMPTY_FILTER,
+): Promise<LocalReport[]> {
+  const { where, params } = buildFilterSql(filter);
   const rows = await db.getAllAsync<ReportRow>(
-    'SELECT * FROM reports ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+    `SELECT * FROM reports ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+    ...params,
     limit,
     offset,
   );
   return rows.map(fromRow);
+}
+
+/** Estado y categoría de todos los reportes guardados, para el resumen. */
+export async function listLocalStatusCategories(
+  db: SQLiteDatabase,
+): Promise<{ status: Status; category: Category }[]> {
+  return db.getAllAsync<{ status: Status; category: Category }>('SELECT status, category FROM reports');
 }
 
 export async function getLocalReport(db: SQLiteDatabase, id: string): Promise<LocalReport | null> {
