@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
+import { stripJpegMetadata } from '../domain/jpegMetadata';
 import { isPhotoWithinLimit, PHOTO_QUALITY_STEPS, photoResizeTarget } from '../domain/photoRules';
 
 export type PhotoSource = 'camera' | 'library';
@@ -62,7 +63,10 @@ async function compressPhoto(uri: string, width: number, height: number): Promis
   throw new PhotoError('failed', 'La foto es demasiado grande. Intenta con otra o toma una foto más cercana.');
 }
 
-/** Lee los bytes de una foto ya comprimida, para subirla a Storage. */
+/**
+ * Lee los bytes de una foto lista para subir a Storage, sin metadatos (EXIF, GPS).
+ * Es el único camino por donde la foto sale del celular.
+ */
 export async function readPhotoBytes(uri: string): Promise<Uint8Array> {
-  return new File(uri).bytes();
+  return stripJpegMetadata(await new File(uri).bytes());
 }
