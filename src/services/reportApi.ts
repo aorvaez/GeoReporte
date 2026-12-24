@@ -1,4 +1,4 @@
-import type { NewReport, Report, ReportEdit } from '../domain/report';
+import type { NewReport, Priority, Report, ReportEdit, Status } from '../domain/report';
 import { supabase } from './supabase';
 import { toInsertRow, toReport, toUpdateRow, type ReportRow } from './reportMapper';
 
@@ -57,4 +57,32 @@ export async function deleteReport(id: string): Promise<void> {
 
   if (error) throw error;
   if (!data || data.length === 0) throw new ReportConflictError();
+}
+
+/**
+ * Cambia el estado. El servidor rechaza el cambio si el reporte ya no está en expectedStatus
+ * (otro inspector lo cambió antes) y si la transición no está en el diagrama.
+ */
+export async function changeReportStatus(
+  id: string,
+  expectedStatus: Status,
+  newStatus: Status,
+  rejectionReason: string | null,
+): Promise<void> {
+  const { error } = await supabase.rpc('change_report_status', {
+    p_report_id: id,
+    p_expected_status: expectedStatus,
+    p_new_status: newStatus,
+    p_reason: rejectionReason,
+  });
+  if (error) throw error;
+}
+
+/** Corrige la prioridad de cualquier reporte. Solo el inspector puede hacerlo. */
+export async function changeReportPriority(id: string, priority: Priority): Promise<void> {
+  const { error } = await supabase.rpc('change_report_priority', {
+    p_report_id: id,
+    p_priority: priority,
+  });
+  if (error) throw error;
 }
