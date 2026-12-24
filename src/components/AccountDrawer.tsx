@@ -6,7 +6,8 @@ import { colors, spacing, typography } from '../theme';
 
 /** Menú lateral: muestra con qué cuenta se trabaja, sobre las opciones de siempre. */
 export function AccountDrawer(props: DrawerContentComponentProps) {
-  const { userEmail } = useSession();
+  const { userEmail, role } = useSession();
+  const roleLabel = role === 'inspector' ? 'Inspector' : role === 'resident' ? 'Vecino' : 'Sin cargar';
 
   return (
     <DrawerContentScrollView {...props}>
@@ -14,6 +15,9 @@ export function AccountDrawer(props: DrawerContentComponentProps) {
         <Text style={styles.label}>Sesión iniciada como</Text>
         <Text style={styles.email} accessibilityRole="text">
           {userEmail ?? 'Sin sesión'}
+        </Text>
+        <Text style={styles.label} accessibilityRole="text">
+          Rol: {roleLabel}
         </Text>
       </View>
       <DrawerItemList {...props} />

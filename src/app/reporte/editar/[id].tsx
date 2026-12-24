@@ -84,8 +84,8 @@ export default function EditarReporteScreen() {
             longitude: report.longitude,
             accuracyM: report.accuracyM,
           }}
-          hasInitialPhoto={report.photoPath !== null}
-          initialPhotoUrl={report.photoPath ? photoUrls[report.photoPath] : null}
+          hasInitialPhoto={report.photoPath !== null || report.localPhotoUri !== null}
+          initialPhotoUrl={report.localPhotoUri ?? (report.photoPath ? photoUrls[report.photoPath] : null)}
           submitLabel="Guardar cambios"
           isSubmitting={isSaving}
           onSubmit={save}

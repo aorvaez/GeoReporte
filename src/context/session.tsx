@@ -13,6 +13,8 @@ type SessionValue = {
   isLoggedIn: boolean;
   /** Rol de la cuenta; null sin sesión o mientras se lee. Sin conexión usa el último guardado. */
   role: Role | null;
+  /** Id de la cuenta con sesión; null si no hay sesión. */
+  userId: string | null;
   /** Correo de la cuenta con la que se trabaja; null si no hay sesión. */
   userEmail: string | null;
   signIn: (email: string, password: string) => Promise<void>;
@@ -74,6 +76,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isReady,
       isLoggedIn: session !== null,
       role,
+      userId: session?.user.id ?? null,
       userEmail: session?.user.email ?? null,
       signIn: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });

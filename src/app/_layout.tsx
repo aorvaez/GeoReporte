@@ -1,13 +1,20 @@
 import { Stack } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
 
 import { SessionProvider, useSession } from '../context/session';
+import { SyncProvider } from '../context/sync';
+import { DATABASE_NAME, migrateDatabase } from '../data/database';
 import { colors } from '../theme';
 
 export default function RootLayout() {
   return (
-    <SessionProvider>
-      <RootStack />
-    </SessionProvider>
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
+      <SessionProvider>
+        <SyncProvider>
+          <RootStack />
+        </SyncProvider>
+      </SessionProvider>
+    </SQLiteProvider>
   );
 }
 
