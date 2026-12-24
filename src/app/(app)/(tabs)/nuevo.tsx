@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { ReportForm } from '../../../components/ReportForm';
 import { Screen } from '../../../components/Screen';
@@ -21,8 +21,14 @@ export default function NuevoReporteScreen() {
     setSaving(true);
     setError(null);
     try {
-      await create(draft);
+      const result = await create(draft);
       setFormKey((key) => key + 1);
+      if (!result.photoSaved) {
+        Alert.alert(
+          'Reporte guardado',
+          'No pudimos subir la foto. El reporte quedó guardado; puedes agregarla editándolo.',
+        );
+      }
       router.navigate('/');
     } catch (caught) {
       setError(messageForReportError(caught));

@@ -5,6 +5,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { FloatingAddButton } from '../../../components/FloatingAddButton';
 import { ReportCard } from '../../../components/ReportCard';
 import { Screen } from '../../../components/Screen';
+import { usePhotoUrls } from '../../../hooks/usePhotoUrls';
 import { useReports } from '../../../hooks/useReports';
 import { colors, spacing, typography } from '../../../theme';
 
@@ -20,6 +21,7 @@ export default function ReportesScreen() {
     reload,
     loadMore,
   } = useReports();
+  const photoUrls = usePhotoUrls(reports.map((report) => report.photoPath));
 
   const goToNew = () => router.navigate('/nuevo');
 
@@ -35,11 +37,13 @@ export default function ReportesScreen() {
     <Screen>
       <FlatList
         data={reports}
+        extraData={photoUrls}
         keyExtractor={(report) => report.id}
         contentContainerStyle={reports.length === 0 ? styles.emptyContainer : styles.list}
         renderItem={({ item }) => (
           <ReportCard
             report={item}
+            photoUrl={item.photoPath ? photoUrls[item.photoPath] : null}
             onPress={() => router.push({ pathname: '/reporte/[id]', params: { id: item.id } })}
           />
         )}

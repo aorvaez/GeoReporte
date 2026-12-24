@@ -1,10 +1,12 @@
 import { Drawer } from 'expo-router/drawer';
 
+import { AccountDrawer } from '../../components/AccountDrawer';
 import { colors } from '../../theme';
 
 export default function AppLayout() {
   return (
     <Drawer
+      drawerContent={(props) => <AccountDrawer {...props} />}
       screenOptions={{
         headerStyle: { backgroundColor: colors.primary },
         headerTintColor: colors.onPrimary,

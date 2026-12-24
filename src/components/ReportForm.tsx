@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CATEGORIES, PRIORITIES, type Category, type Priority } from '../domain/report';
@@ -7,9 +8,11 @@ import {
   priorityLabel,
   validateDraft,
   type DraftErrors,
+  type PhotoChange,
   type ReportDraft,
 } from '../domain/reportRules';
 import { getCurrentLocation, LocationError, type DeviceLocation } from '../device/location';
+import { pickPhoto, PhotoError, type PhotoSource } from '../device/camera';
 import { searchAddress, type AddressCandidate } from '../services/geocoding';
 import { colors, radius, spacing, touch, typography } from '../theme';
 import { Button } from './Button';
@@ -25,6 +28,10 @@ type ReportFormProps = {
   };
   /** Si existe, se usa en lugar de pedir el GPS al abrir el formulario. */
   initialLocation?: DeviceLocation | null;
+  /** El reporte que se edita ya tiene foto: se conserva si el autor no la cambia. */
+  hasInitialPhoto?: boolean;
+  /** Enlace temporal de esa foto. Llega después de abrir el formulario, así que solo sirve para la vista previa. */
+  initialPhotoUrl?: string | null;
   submitLabel: string;
   isSubmitting: boolean;
   onSubmit: (draft: ReportDraft) => void;
@@ -41,7 +48,15 @@ function locationMessage(caught: unknown): string {
  * Formulario de crear y editar. La ubicación viene del GPS o de una dirección escrita.
  * Nunca se piden coordenadas al usuario.
  */
-export function ReportForm({ initial, initialLocation, submitLabel, isSubmitting, onSubmit }: ReportFormProps) {
+export function ReportForm({
+  initial,
+  initialLocation,
+  hasInitialPhoto = false,
+  initialPhotoUrl,
+  submitLabel,
+  isSubmitting,
+  onSubmit,
+}: ReportFormProps) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [category, setCategory] = useState<Category>(initial?.category ?? 'pothole');
@@ -51,6 +66,9 @@ export function ReportForm({ initial, initialLocation, submitLabel, isSubmitting
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setLocating] = useState(!initialLocation);
   const [errors, setErrors] = useState<DraftErrors>({});
+  const [photo, setPhoto] = useState<PhotoChange>(hasInitialPhoto ? { kind: 'keep' } : { kind: 'none' });
+  const [isPreparingPhoto, setPreparingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const [addressQuery, setAddressQuery] = useState(initial?.address ?? '');
   const [candidates, setCandidates] = useState<AddressCandidate[]>([]);
@@ -127,17 +145,82 @@ export function ReportForm({ initial, initialLocation, submitLabel, isSubmitting
     setLocationError(null);
   };
 
+  // Toma o elige una foto. Se reduce antes de mostrarla, así la vista previa es la que se enviará.
+  const choosePhoto = (source: PhotoSource) => {
+    setPreparingPhoto(true);
+    setPhotoError(null);
+    pickPhoto(source)
+      .then((uri) => {
+        if (uri) setPhoto({ kind: 'new', uri });
+      })
+      .catch((caught: unknown) => {
+        setPhotoError(
+          caught instanceof PhotoError ? caught.message : 'No pudimos preparar la foto. Intenta de nuevo.',
+        );
+      })
+      .finally(() => setPreparingPhoto(false));
+  };
+
+  const previewUri = photo.kind === 'new' ? photo.uri : photo.kind === 'keep' ? initialPhotoUrl ?? null : null;
+
   const submit = () => {
-    const draft: ReportDraft = { title, description, category, priority, address, location };
+    const draft: ReportDraft = { title, description, category, priority, address, location, photo };
     const found = validateDraft(draft);
     setErrors(found);
     if (Object.keys(found).length === 0) onSubmit(draft);
   };
 
-  const busy = isLocating || isSearchingAddress;
+  const busy = isLocating || isSearchingAddress || isPreparingPhoto;
 
   return (
     <View style={styles.form}>
+      <View style={styles.photoBox}>
+        <Text style={styles.label}>Foto (opcional)</Text>
+
+        {previewUri ? (
+          <Image
+            source={{ uri: previewUri }}
+            style={styles.preview}
+            contentFit="cover"
+            accessibilityLabel="Vista previa de la foto del problema"
+          />
+        ) : null}
+
+        {isPreparingPhoto ? (
+          <View style={styles.row}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.meta}>Preparando foto…</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.photoButtons}>
+          <Button
+            label="Tomar foto"
+            variant="secondary"
+            onPress={() => choosePhoto('camera')}
+            disabled={busy}
+            style={styles.half}
+          />
+          <Button
+            label="Elegir de galería"
+            variant="secondary"
+            onPress={() => choosePhoto('library')}
+            disabled={busy}
+            style={styles.half}
+          />
+        </View>
+
+        {previewUri ? (
+          <Button label="Quitar foto" variant="secondary" onPress={() => setPhoto({ kind: 'none' })} disabled={busy} />
+        ) : null}
+
+        {photoError ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {photoError}
+          </Text>
+        ) : null}
+      </View>
+
       <Field label="Título" value={title} onChangeText={setTitle} error={errors.title} maxLength={80} />
       <Field
         label="Descripción"
@@ -294,6 +377,24 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.danger,
+  },
+  photoBox: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+  },
+  preview: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: radius.field,
+  },
+  photoButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  half: {
+    flex: 1,
   },
   locationBox: {
     gap: spacing.sm,
