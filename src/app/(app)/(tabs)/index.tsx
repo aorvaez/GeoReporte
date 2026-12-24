@@ -7,6 +7,8 @@ import { ReportCard } from '../../../components/ReportCard';
 import { Screen } from '../../../components/Screen';
 import { usePhotoUrls } from '../../../hooks/usePhotoUrls';
 import { useReports } from '../../../hooks/useReports';
+import { OfflineBanner } from '../../../components/OfflineBanner';
+import { useSync } from '../../../context/sync';
 import { colors, spacing, typography } from '../../../theme';
 
 export default function ReportesScreen() {
@@ -22,6 +24,7 @@ export default function ReportesScreen() {
     loadMore,
   } = useReports();
   const photoUrls = usePhotoUrls(reports.map((report) => report.photoPath));
+  const { online } = useSync();
 
   const goToNew = () => router.navigate('/nuevo');
 
@@ -35,6 +38,7 @@ export default function ReportesScreen() {
 
   return (
     <Screen>
+      {!online ? <OfflineBanner /> : null}
       <FlatList
         data={reports}
         extraData={photoUrls}
@@ -43,7 +47,7 @@ export default function ReportesScreen() {
         renderItem={({ item }) => (
           <ReportCard
             report={item}
-            photoUrl={item.photoPath ? photoUrls[item.photoPath] : null}
+            photoUrl={item.localPhotoUri ?? (item.photoPath ? photoUrls[item.photoPath] : null)}
             onPress={() => router.push({ pathname: '/reporte/[id]', params: { id: item.id } })}
           />
         )}

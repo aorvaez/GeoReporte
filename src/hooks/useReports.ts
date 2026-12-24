@@ -1,41 +1,41 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useState } from 'react';
 
-import type { Report } from '../domain/report';
-import { listReports } from '../services/reportApi';
+import { useSync } from '../context/sync';
+import { listLocalReports, type LocalReport } from '../data/reportStore';
 
 export const PAGE_SIZE = 20;
 
-/** Lista de reportes por páginas. Se recarga al volver a la pantalla. */
+/** Lista de reportes desde SQLite, por páginas. Se actualiza al volver a la pantalla y al sincronizar. */
 export function useReports() {
-  const [reports, setReports] = useState<Report[]>([]);
+  const db = useSQLiteContext();
+  const { requestSync, subscribeToSync } = useSync();
+  const [reports, setReports] = useState<LocalReport[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [isRefreshing, setRefreshing] = useState(false);
   const [isLoadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadFirstPage = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
-    if (mode === 'initial') setLoading(true);
-    if (mode === 'refresh') setRefreshing(true);
-    setError(null);
+  const loadFirstPage = useCallback(async () => {
     try {
-      const page = await listReports({ offset: 0, limit: PAGE_SIZE });
+      const page = await listLocalReports(db, 0, PAGE_SIZE);
       setReports(page);
       setHasMore(page.length === PAGE_SIZE);
+      setError(null);
     } catch {
       setError('No pudimos cargar los reportes.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  }, []);
+  }, [db]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || isLoadingMore || isLoading) return;
     setLoadingMore(true);
     try {
-      const page = await listReports({ offset: reports.length, limit: PAGE_SIZE });
+      const page = await listLocalReports(db, reports.length, PAGE_SIZE);
       setReports((previous) => [...previous, ...page]);
       setHasMore(page.length === PAGE_SIZE);
     } catch {
@@ -43,13 +43,23 @@ export function useReports() {
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, isLoading, isLoadingMore, reports.length]);
+  }, [db, hasMore, isLoading, isLoadingMore, reports.length]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await requestSync({ force: true });
+    await loadFirstPage();
+    setRefreshing(false);
+  }, [loadFirstPage, requestSync]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadFirstPage('silent');
+      void loadFirstPage();
     }, [loadFirstPage]),
   );
+
+  // Cuando termina un ciclo de sincronización, la lista se relee con los cambios del servidor.
+  useEffect(() => subscribeToSync(() => void loadFirstPage()), [subscribeToSync, loadFirstPage]);
 
   return {
     reports,
@@ -58,8 +68,8 @@ export function useReports() {
     isLoadingMore,
     hasMore,
     error,
-    refresh: () => loadFirstPage('refresh'),
-    reload: () => loadFirstPage('initial'),
+    refresh,
+    reload: loadFirstPage,
     loadMore,
   };
 }

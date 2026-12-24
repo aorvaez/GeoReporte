@@ -1,31 +1,36 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useEffect, useState } from 'react';
 
-import type { Report } from '../domain/report';
-import { getReport } from '../services/reportApi';
+import { useSync } from '../context/sync';
+import { getLocalReport, type LocalReport } from '../data/reportStore';
 
-/** Un reporte por id, leído cada vez que la pantalla gana foco. */
+/** Un reporte por id, leído de SQLite al ganar foco y al terminar cada sincronización. */
 export function useReport(id: string) {
-  const [report, setReport] = useState<Report | null>(null);
+  const db = useSQLiteContext();
+  const { subscribeToSync } = useSync();
+  const [report, setReport] = useState<LocalReport | null>(null);
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     try {
-      setReport(await getReport(id));
+      setReport(await getLocalReport(db, id));
+      setError(null);
     } catch {
       setError('No pudimos cargar este reporte.');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [db, id]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
+
+  useEffect(() => subscribeToSync(() => void load()), [subscribeToSync, load]);
 
   return { report, isLoading, error, reload: load };
 }
