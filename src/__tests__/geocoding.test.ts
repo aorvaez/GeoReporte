@@ -1,4 +1,4 @@
-import { parseCandidates } from '../services/geocoding';
+import { parseCandidates } from '../domain/geocodingRules';
 
 describe('parseCandidates', () => {
   it('convierte coordenadas en texto a números y conserva el nombre legible', () => {

@@ -26,6 +26,8 @@ type SyncValue = {
   retryReport: (reportId: string) => Promise<void>;
   /** Avisa cuando termina un ciclo de sincronización. Devuelve la función para dejar de escuchar. */
   subscribeToSync: (listener: () => void) => () => void;
+  /** Cambios que todavía no llegaron al servidor, al terminar el último ciclo. */
+  pendingCount: number;
   /** Cambios que todavía no llegaron al servidor. */
   countPendingChanges: () => Promise<number>;
   /** Cierra sesión y borra los datos y fotos del celular. */
@@ -43,6 +45,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const { userId, signOut } = useSession();
   const [online, setOnline] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   // Guarda para qué cuenta ya se borraron los datos del anterior.
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const running = useRef<Promise<void> | null>(null);
@@ -83,6 +86,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           // Un fallo inesperado no debe romper la app: los cambios siguen en la cola.
         } finally {
           setSyncing(false);
+          // Se lee después del ciclo: lo que quedó en la cola, con o sin error.
+          await countOutbox(db).then(setPendingCount, () => undefined);
           listeners.current.forEach((listener) => listener());
         }
       })();
@@ -164,10 +169,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       requestSync,
       retryReport,
       subscribeToSync,
+      pendingCount,
       countPendingChanges,
       signOutAndClear,
     }),
-    [online, syncing, requestSync, retryReport, subscribeToSync, countPendingChanges, signOutAndClear],
+    [online, syncing, pendingCount, requestSync, retryReport, subscribeToSync, countPendingChanges, signOutAndClear],
   );
 
   // Mientras se cambia de cuenta no se muestra ningún dato local.
