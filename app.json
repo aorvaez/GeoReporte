@@ -31,6 +31,15 @@
         {
           "locationWhenInUsePermission": "GeoReporte usa tu ubicación para ubicar el problema que reportas."
         }
+      ],
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GeoReporte usa tus fotos para adjuntar una imagen al problema que reportas.",
+          "cameraPermission": "GeoReporte usa la cámara para fotografiar el problema que reportas.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

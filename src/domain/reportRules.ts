@@ -2,6 +2,14 @@
 
 import type { Category, Priority, Report, Status } from './report';
 
+/**
+ * Qué hacer con la foto al guardar.
+ * - none: sin foto (en edición, quita la que había).
+ * - keep: se conserva la foto que ya tenía el reporte.
+ * - new: se sube una foto nueva desde el celular.
+ */
+export type PhotoChange = { kind: 'none' } | { kind: 'keep' } | { kind: 'new'; uri: string };
+
 export type ReportDraft = {
   title: string;
   description: string;
@@ -11,6 +19,8 @@ export type ReportDraft = {
   address: string | null;
   /** Null si todavía no hay ubicación: el reporte no se puede guardar. */
   location: { latitude: number; longitude: number; accuracyM: number | null } | null;
+  /** La foto es opcional (domain.md, regla 10). */
+  photo: PhotoChange;
 };
 
 export type DraftErrors = Partial<Record<'title' | 'description' | 'location', string>>;

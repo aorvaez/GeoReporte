@@ -7,6 +7,7 @@ import { ReportForm } from '../../../components/ReportForm';
 import { Screen } from '../../../components/Screen';
 import { canEdit, type ReportDraft } from '../../../domain/reportRules';
 import { useReport } from '../../../hooks/useReport';
+import { usePhotoUrls } from '../../../hooks/usePhotoUrls';
 import { useReportMutations } from '../../../hooks/useReportMutations';
 import { messageForReportError } from '../../../services/reportMessages';
 import { colors, spacing, typography } from '../../../theme';
@@ -16,6 +17,7 @@ export default function EditarReporteScreen() {
   const router = useRouter();
   const { report, isLoading, error, reload } = useReport(id);
   const { update } = useReportMutations();
+  const photoUrls = usePhotoUrls([report?.photoPath ?? null]);
   const [isSaving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -57,7 +59,7 @@ export default function EditarReporteScreen() {
     setSaving(true);
     setSaveError(null);
     try {
-      await update(report.id, draft);
+      await update(report.id, draft, report.photoPath);
       router.back();
     } catch (caught) {
       setSaveError(messageForReportError(caught));
@@ -82,6 +84,8 @@ export default function EditarReporteScreen() {
             longitude: report.longitude,
             accuracyM: report.accuracyM,
           }}
+          hasInitialPhoto={report.photoPath !== null}
+          initialPhotoUrl={report.photoPath ? photoUrls[report.photoPath] : null}
           submitLabel="Guardar cambios"
           isSubmitting={isSaving}
           onSubmit={save}

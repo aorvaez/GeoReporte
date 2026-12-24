@@ -1,21 +1,24 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Image } from 'expo-image';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Screen } from '../../components/Screen';
 import { StatusBadge } from '../../components/StatusBadge';
 import { canDelete, canEdit, categoryLabel, priorityLabel } from '../../domain/reportRules';
+import { usePhotoUrls } from '../../hooks/usePhotoUrls';
 import { useReport } from '../../hooks/useReport';
 import { useReportMutations } from '../../hooks/useReportMutations';
 import { messageForReportError } from '../../services/reportMessages';
-import { colors, spacing, typography } from '../../theme';
+import { colors, radius, spacing, typography } from '../../theme';
 
 export default function DetalleReporteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { report, isLoading, error, reload } = useReport(id);
   const { remove } = useReportMutations();
+  const photoUrls = usePhotoUrls([report?.photoPath ?? null]);
 
   if (isLoading) {
     return (
@@ -47,7 +50,7 @@ export default function DetalleReporteScreen() {
         onPress: () => {
           void (async () => {
             try {
-              await remove(report.id);
+              await remove(report.id, report.photoPath);
               router.back();
             } catch (caught) {
               Alert.alert('No pudimos eliminarlo', messageForReportError(caught));
@@ -61,6 +64,14 @@ export default function DetalleReporteScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
+        {report.photoPath && photoUrls[report.photoPath] ? (
+          <Image
+            source={{ uri: photoUrls[report.photoPath] }}
+            style={styles.photo}
+            contentFit="cover"
+            accessibilityLabel={`Foto del reporte ${report.title}`}
+          />
+        ) : null}
         <Text accessibilityRole="header" style={styles.title}>
           {report.title}
         </Text>
@@ -109,6 +120,11 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.md,
     paddingBottom: spacing.xxl,
+  },
+  photo: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: radius.card,
   },
   title: {
     ...typography.screenTitle,

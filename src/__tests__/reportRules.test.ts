@@ -16,6 +16,7 @@ const validDraft: ReportDraft = {
   priority: 'medium',
   address: null,
   location: { latitude: -33.0472, longitude: -71.6127, accuracyM: 8 },
+  photo: { kind: 'none' },
 };
 
 const baseReport: Report = {
