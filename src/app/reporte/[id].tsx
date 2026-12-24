@@ -8,6 +8,8 @@ import { Screen } from '../../components/Screen';
 import { StatusBadge } from '../../components/StatusBadge';
 import { canDelete, canEdit, categoryLabel, priorityLabel } from '../../domain/reportRules';
 import { usePhotoUrls } from '../../hooks/usePhotoUrls';
+import { useSession } from '../../context/session';
+import { InspectorPanel } from '../../components/InspectorPanel';
 import { useReport } from '../../hooks/useReport';
 import { useReportMutations } from '../../hooks/useReportMutations';
 import { messageForReportError } from '../../services/reportMessages';
@@ -19,6 +21,7 @@ export default function DetalleReporteScreen() {
   const { report, isLoading, error, reload } = useReport(id);
   const { remove } = useReportMutations();
   const photoUrls = usePhotoUrls([report?.photoPath ?? null]);
+  const { role } = useSession();
 
   if (isLoading) {
     return (
@@ -90,6 +93,8 @@ export default function DetalleReporteScreen() {
         {report.rejectionReason ? (
           <Field label="Motivo del rechazo" value={report.rejectionReason} />
         ) : null}
+
+        {role === 'inspector' ? <InspectorPanel report={report} onChanged={reload} /> : null}
 
         {canEdit(report) ? (
           <Button
