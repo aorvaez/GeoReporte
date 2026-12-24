@@ -1,25 +1,31 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CATEGORIES, STATUSES, type Category, type Status } from '../domain/report';
 import { categoryLabel, statusLabel } from '../domain/reportRules';
-import { type ReportFilter } from '../domain/reportFilters';
+import { EMPTY_FILTER, type ReportFilter } from '../domain/reportFilters';
 import { colors, radius, spacing, touch, typography } from '../theme';
+import { Button } from './Button';
 
 const SEARCH_DEBOUNCE_MS = 400;
 
 type QuickView = 'all' | 'mine' | 'pending';
-type Choice<T extends string> = { value: T; label: string };
 
-const QUICK_VIEWS: Choice<QuickView>[] = [
+const QUICK_VIEWS: { value: QuickView; label: string }[] = [
   { value: 'all', label: 'Todos' },
   { value: 'mine', label: 'Mis reportes' },
   { value: 'pending', label: 'Pendientes' },
 ];
 
+/** Cuántos filtros de la hoja están activos (la búsqueda por texto no cuenta). */
+function countActive(filter: ReportFilter): number {
+  return (filter.status ? 1 : 0) + (filter.category ? 1 : 0) + (filter.mineOnly || filter.pendingOnly ? 1 : 0);
+}
+
 /**
- * Búsqueda y filtros de la lista, en una franja compacta (docs/design.md, "Reportes").
- * Cada filtro es un botón que abre su lista de opciones; así la lista de reportes queda visible.
+ * Buscador a todo el ancho. El botón de embudo abre una hoja con los filtros;
+ * los cambios se aplican al pulsar "Aplicar", así la lista no se mueve mientras se eligen.
  */
 export function ReportFilters({
   filter,
@@ -29,11 +35,12 @@ export function ReportFilters({
   /** Recibe solo los campos que cambian; la pantalla los une con el filtro vigente. */
   onChange: (patch: Partial<ReportFilter>) => void;
 }) {
-  // El texto se escribe al instante; la búsqueda se aplica 400 ms después de la última tecla.
   const [draft, setDraft] = useState(filter.text);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const quick: QuickView = filter.mineOnly ? 'mine' : filter.pendingOnly ? 'pending' : 'all';
+  const [open, setOpen] = useState(false);
+  // Copia de trabajo de los filtros mientras la hoja está abierta.
+  const [pending, setPending] = useState<ReportFilter>(filter);
+  const activeCount = countActive(filter);
 
   const onSearchChange = (text: string) => {
     setDraft(text);
@@ -41,116 +48,133 @@ export function ReportFilters({
     timer.current = setTimeout(() => onChange({ text }), SEARCH_DEBOUNCE_MS);
   };
 
-  const statusChoices: Choice<Status | 'all'>[] = [
-    { value: 'all', label: 'Todos' },
-    ...STATUSES.map((value) => ({ value, label: statusLabel(value) })),
-  ];
-  const categoryChoices: Choice<Category | 'all'>[] = [
-    { value: 'all', label: 'Todas' },
-    ...CATEGORIES.map((value) => ({ value, label: categoryLabel(value) })),
-  ];
+  const openSheet = () => {
+    setPending(filter);
+    setOpen(true);
+  };
+
+  const apply = () => {
+    onChange({
+      status: pending.status,
+      category: pending.category,
+      mineOnly: pending.mineOnly,
+      pendingOnly: pending.pendingOnly,
+    });
+    setOpen(false);
+  };
+
+  const clearSheet = () => setPending({ ...pending, ...EMPTY_FILTER, text: pending.text });
+
+  const quick: QuickView = pending.mineOnly ? 'mine' : pending.pendingOnly ? 'pending' : 'all';
 
   return (
     <View style={styles.container}>
-      <TextInput
-        value={draft}
-        onChangeText={onSearchChange}
-        placeholder="Buscar por título"
-        accessibilityLabel="Buscar por título"
-        style={styles.search}
-        returnKeyType="search"
-      />
-      <View style={styles.row}>
-        <Dropdown
-          label="Mostrar"
-          choices={QUICK_VIEWS}
-          value={quick}
-          onChange={(value) => onChange({ mineOnly: value === 'mine', pendingOnly: value === 'pending' })}
+      <View style={styles.searchRow}>
+        <TextInput
+          value={draft}
+          onChangeText={onSearchChange}
+          placeholder="Buscar por título"
+          accessibilityLabel="Buscar por título"
+          style={styles.search}
+          returnKeyType="search"
         />
-        <Dropdown
-          label="Estado"
-          choices={statusChoices}
-          value={filter.status ?? 'all'}
-          onChange={(value) => onChange({ status: value === 'all' ? null : value })}
-        />
-        <Dropdown
-          label="Categoría"
-          choices={categoryChoices}
-          value={filter.category ?? 'all'}
-          onChange={(value) => onChange({ category: value === 'all' ? null : value })}
-        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={activeCount > 0 ? `Filtros, ${activeCount} activos` : 'Filtros'}
+          onPress={openSheet}
+          style={[styles.filterButton, activeCount > 0 && styles.filterButtonActive]}
+        >
+          <Ionicons name="filter-outline" size={22} color={activeCount > 0 ? colors.onPrimary : colors.primary} />
+          {activeCount > 0 ? <Text style={styles.badge}>{activeCount}</Text> : null}
+        </Pressable>
       </View>
+
+      <Modal transparent animationType="slide" visible={open} onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Cerrar filtros">
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <ScrollView>
+              <Text style={styles.sheetTitle}>Filtros</Text>
+
+              <Text style={styles.group}>Mostrar</Text>
+              <Chips
+                choices={QUICK_VIEWS}
+                selected={quick}
+                onSelect={(value) =>
+                  setPending({ ...pending, mineOnly: value === 'mine', pendingOnly: value === 'pending' })
+                }
+              />
+
+              <Text style={styles.group}>Estado</Text>
+              <Chips
+                choices={[{ value: 'all' as const, label: 'Todos' }, ...STATUSES.map((value) => ({ value, label: statusLabel(value) }))]}
+                selected={pending.status ?? 'all'}
+                onSelect={(value) => setPending({ ...pending, status: value === 'all' ? null : (value as Status) })}
+              />
+
+              <Text style={styles.group}>Categoría</Text>
+              <Chips
+                choices={[
+                  { value: 'all' as const, label: 'Todas' },
+                  ...CATEGORIES.map((value) => ({ value, label: categoryLabel(value) })),
+                ]}
+                selected={pending.category ?? 'all'}
+                onSelect={(value) => setPending({ ...pending, category: value === 'all' ? null : (value as Category) })}
+              />
+            </ScrollView>
+
+            <View style={styles.actions}>
+              <Button label="Limpiar" variant="secondary" onPress={clearSheet} style={styles.action} />
+              <Button label="Aplicar" onPress={apply} style={styles.action} />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
-/** Botón que muestra la opción elegida y abre la lista de opciones en una hoja. */
-function Dropdown<T extends string>({
-  label,
+/** Fila de opciones que se ajusta a varias líneas. Cada opción tiene 48 px de alto mínimo. */
+function Chips<T extends string>({
   choices,
-  value,
-  onChange,
+  selected,
+  onSelect,
 }: {
-  label: string;
-  choices: Choice<T>[];
-  value: T;
-  onChange: (value: T) => void;
+  choices: { value: T; label: string }[];
+  selected: T;
+  onSelect: (value: T) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const current = choices.find((choice) => choice.value === value);
-  const active = value !== choices[0].value;
-
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${current?.label ?? ''}`}
-        onPress={() => setOpen(true)}
-        style={[styles.dropdown, active && styles.dropdownActive]}
-      >
-        <Text style={[styles.dropdownLabel, active && styles.onActive]} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text style={[styles.dropdownValue, active && styles.onActive]} numberOfLines={1}>
-          {current?.label ?? ''} ▾
-        </Text>
-      </Pressable>
-
-      <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Cerrar">
-          <Pressable style={styles.sheet} onPress={() => undefined}>
-            <Text style={styles.sheetTitle}>{label}</Text>
-            {choices.map((choice) => {
-              const selected = choice.value === value;
-              return (
-                <Pressable
-                  key={choice.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => {
-                    onChange(choice.value);
-                    setOpen(false);
-                  }}
-                  style={styles.option}
-                >
-                  <Text style={styles.optionText}>{choice.label}</Text>
-                  {selected ? <Text style={styles.check}>✓</Text> : null}
-                </Pressable>
-              );
-            })}
+    <View style={styles.chips}>
+      {choices.map((choice) => {
+        const isSelected = choice.value === selected;
+        return (
+          <Pressable
+            key={choice.value}
+            accessibilityRole="radio"
+            accessibilityLabel={choice.label}
+            accessibilityState={{ checked: isSelected }}
+            onPress={() => onSelect(choice.value)}
+            style={[styles.chip, isSelected && styles.chipSelected]}
+          >
+            <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{choice.label}</Text>
           </Pressable>
-        </Pressable>
-      </Modal>
-    </>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
+  searchRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
   search: {
+    flex: 1,
     minHeight: touch.minSize,
     borderWidth: 1,
     borderColor: colors.border,
@@ -160,34 +184,31 @@ const styles = StyleSheet.create({
     color: colors.ink,
     ...typography.body,
   },
-  row: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  dropdown: {
-    flex: 1,
-    minHeight: touch.minSize,
+  filterButton: {
+    width: touch.minSize,
+    height: touch.minSize,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.primary,
     borderRadius: radius.field,
     backgroundColor: colors.surface,
   },
-  dropdownActive: {
+  filterButtonActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
-  dropdownLabel: {
-    ...typography.meta,
-    color: colors.muted,
-  },
-  dropdownValue: {
-    ...typography.meta,
-    color: colors.ink,
-  },
-  onActive: {
-    color: colors.onPrimary,
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 4,
+    minWidth: 18,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+    backgroundColor: colors.hazard,
+    borderRadius: 9,
+    overflow: 'hidden',
   },
   backdrop: {
     flex: 1,
@@ -195,30 +216,55 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
   },
   sheet: {
+    maxHeight: '80%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
     padding: spacing.lg,
-    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
   sheetTitle: {
-    ...typography.cardTitle,
+    ...typography.screenTitle,
     color: colors.ink,
     marginBottom: spacing.sm,
   },
-  option: {
-    minHeight: touch.minSize,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  group: {
+    ...typography.meta,
+    color: colors.muted,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
   },
-  optionText: {
-    ...typography.body,
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chip: {
+    minHeight: touch.minSize,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.field,
+    backgroundColor: colors.surface,
+  },
+  chipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    ...typography.meta,
     color: colors.ink,
   },
-  check: {
-    ...typography.body,
-    color: colors.primary,
-    fontWeight: '700',
+  chipTextSelected: {
+    color: colors.onPrimary,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  action: {
+    flex: 1,
   },
 });
