@@ -1,12 +1,15 @@
 import { DrawerContentScrollView, DrawerItemList, type DrawerContentComponentProps } from 'expo-router/drawer';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useConfirmSignOut } from '../hooks/useConfirmSignOut';
 import { useSession } from '../context/session';
 import { colors, spacing, typography } from '../theme';
+import { Button } from './Button';
 
-/** Menú lateral: muestra con qué cuenta se trabaja, sobre las opciones de siempre. */
+/** Menú lateral: cuenta con la que se trabaja, opciones y cierre de sesión. */
 export function AccountDrawer(props: DrawerContentComponentProps) {
   const { userEmail, role } = useSession();
+  const confirmSignOut = useConfirmSignOut();
   const roleLabel = role === 'inspector' ? 'Inspector' : role === 'resident' ? 'Vecino' : 'Sin cargar';
 
   return (
@@ -21,6 +24,9 @@ export function AccountDrawer(props: DrawerContentComponentProps) {
         </Text>
       </View>
       <DrawerItemList {...props} />
+      <View style={styles.footer}>
+        <Button label="Cerrar sesión" variant="destructive" onPress={() => void confirmSignOut()} />
+      </View>
     </DrawerContentScrollView>
   );
 }
@@ -41,5 +47,9 @@ const styles = StyleSheet.create({
   email: {
     ...typography.body,
     color: colors.ink,
+  },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.lg,
   },
 });
