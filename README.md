@@ -11,8 +11,7 @@ Informe técnico del proyecto final de la asignatura Desarrollo de Aplicaciones 
 | **Institución** | Instituto Profesional San Sebastián |
 | **Asignatura** | Desarrollo de Aplicaciones Móviles (IF206IINF) |
 | **Docente** | Boris Belmar Muñoz |
-| **Sección** | 51 |
-| **Integrantes** | Andrés Antonio Orellana Narváez, Claudio Ramírez López |
+| **Integrantes** | Andrés Antonio Orellana Narváez (sección 51), Claudio Ramírez López (sección 50|
 | **Enlace al vídeo** | [ENLACE AL VÍDEO] |
 
 ---
